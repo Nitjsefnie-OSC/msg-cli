@@ -117,6 +117,7 @@ export default class CreateResource extends Command {
     const content = generateMsgResourceContent({
       title: title.trim(),
       projectName: projectName.trim(),
+      extension: projectData.extension,
       sourceLocale: projectData.sourceLocale,
       dir: projectData.dir,
       format: projectData.format,

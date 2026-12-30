@@ -111,7 +111,25 @@ describe("create-resource-helpers", () => {
     test("reads sourceLocale from a project module with named exports only", async () => {
       writeFileSync(join(tmp, "named.ts"), "export const locales = { sourceLocale: 'he' };");
       const result = await importMsgProjectForResource(tmp, "named");
-      expect(result).toEqual({ sourceLocale: "he", dir: "rtl", format: "MF2" });
+      expect(result).toEqual({
+        extension: ".ts",
+        sourceLocale: "he",
+        dir: "rtl",
+        format: "MF2",
+      });
+    });
+
+    test("returns the extension and data of the .ts file when .js exists too", async () => {
+      writeFileSync(
+        join(tmp, "both.ts"),
+        "export default { project: { format: 'MF2' }, locales: { sourceLocale: 'he' } };"
+      );
+      writeFileSync(
+        join(tmp, "both.js"),
+        "module.exports = { project: { format: 'MF1' }, locales: { sourceLocale: 'en' } };"
+      );
+      const result = await importMsgProjectForResource(tmp, "both");
+      expect(result).toEqual({ extension: ".ts", sourceLocale: "he", dir: "rtl", format: "MF2" });
     });
 
     test("returns sourceLocale and dir ltr for en locale", async () => {
@@ -120,7 +138,7 @@ describe("create-resource-helpers", () => {
         "module.exports = { locales: { sourceLocale: 'en' } };"
       );
       const result = await importMsgProjectForResource(tmp, "myProject");
-      expect(result).toEqual({ sourceLocale: "en", dir: "ltr", format: "MF2" });
+      expect(result).toEqual({ extension: ".js", sourceLocale: "en", dir: "ltr", format: "MF2" });
     });
 
     test("returns dir rtl for ar sourceLocale", async () => {
@@ -129,7 +147,7 @@ describe("create-resource-helpers", () => {
         "module.exports = { locales: { sourceLocale: 'ar' } };"
       );
       const result = await importMsgProjectForResource(tmp, "myProject");
-      expect(result).toEqual({ sourceLocale: "ar", dir: "rtl", format: "MF2" });
+      expect(result).toEqual({ extension: ".js", sourceLocale: "ar", dir: "rtl", format: "MF2" });
     });
 
     test("returns dir rtl for ar-SA sourceLocale", async () => {
@@ -138,7 +156,7 @@ describe("create-resource-helpers", () => {
         "module.exports = { locales: { sourceLocale: 'ar-SA' } };"
       );
       const result = await importMsgProjectForResource(tmp, "myProject");
-      expect(result).toEqual({ sourceLocale: "ar-SA", dir: "rtl", format: "MF2" });
+      expect(result).toEqual({ extension: ".js", sourceLocale: "ar-SA", dir: "rtl", format: "MF2" });
     });
 
     test("returns dir rtl for he sourceLocale", async () => {
@@ -147,7 +165,7 @@ describe("create-resource-helpers", () => {
         "module.exports = { locales: { sourceLocale: 'he' } };"
       );
       const result = await importMsgProjectForResource(tmp, "myProject");
-      expect(result).toEqual({ sourceLocale: "he", dir: "rtl", format: "MF2" });
+      expect(result).toEqual({ extension: ".js", sourceLocale: "he", dir: "rtl", format: "MF2" });
     });
 
     test("returns dir rtl for he-IL sourceLocale", async () => {
@@ -156,7 +174,7 @@ describe("create-resource-helpers", () => {
         "module.exports = { locales: { sourceLocale: 'he-IL' } };"
       );
       const result = await importMsgProjectForResource(tmp, "myProject");
-      expect(result).toEqual({ sourceLocale: "he-IL", dir: "rtl", format: "MF2" });
+      expect(result).toEqual({ extension: ".js", sourceLocale: "he-IL", dir: "rtl", format: "MF2" });
     });
 
     test("returns the format set in the project data", async () => {
@@ -239,6 +257,7 @@ describe("create-resource-helpers", () => {
       const content = generateMsgResourceContent({
         title: "Messages",
         projectName: "Main",
+        extension: ".js",
         sourceLocale: "en",
         dir: "ltr",
         format: "MF2",
@@ -265,6 +284,7 @@ describe("create-resource-helpers", () => {
       const content = generateMsgResourceContent({
         title: "Messages",
         projectName: "Main",
+        extension: ".js",
         sourceLocale: "en",
         dir: "ltr",
         format: "MF2",
@@ -288,6 +308,7 @@ describe("create-resource-helpers", () => {
       const content = generateMsgResourceContent({
         title: "messages",
         projectName: "myProject",
+        extension: ".js",
         sourceLocale: "ar",
         dir: "rtl",
         format: "MF2",
@@ -300,6 +321,7 @@ describe("create-resource-helpers", () => {
       const content = generateMsgResourceContent({
         title: "my-messages",
         projectName: "app",
+        extension: ".js",
         sourceLocale: "en",
         dir: "ltr",
         format: "MF2",
@@ -313,6 +335,7 @@ describe("create-resource-helpers", () => {
       const content = generateMsgResourceContent({
         title: "t",
         projectName: "p",
+        extension: ".js",
         sourceLocale: "en",
         dir: "ltr",
         format: "MF2",
@@ -327,6 +350,7 @@ describe("create-resource-helpers", () => {
       const content = generateMsgResourceContent({
         title: "O'Brien",
         projectName: "myProject",
+        extension: ".js",
         sourceLocale: "en",
         dir: "ltr",
         format: "MF2",
@@ -340,6 +364,7 @@ describe("create-resource-helpers", () => {
       const content = generateMsgResourceContent({
         title: "messages",
         projectName: "O'Brien",
+        extension: ".js",
         sourceLocale: "en",
         dir: "ltr",
         format: "MF2",
@@ -352,6 +377,7 @@ describe("create-resource-helpers", () => {
       const content = generateMsgResourceContent({
         title: "messages",
         projectName: "myProject",
+        extension: ".js",
         sourceLocale: "en-US",
         dir: "ltr",
         format: "MF2",
@@ -364,6 +390,7 @@ describe("create-resource-helpers", () => {
       const content = generateMsgResourceContent({
         title: "Messages",
         projectName: "Main",
+        extension: ".js",
         sourceLocale: "en",
         dir: "ltr",
         format: "MF2",
@@ -380,6 +407,7 @@ describe("create-resource-helpers", () => {
         const content = generateMsgResourceContent({
           title: "Messages",
           projectName: "Main",
+          extension: ".js",
           sourceLocale: "en",
           dir: "ltr",
           format: "MF2",
@@ -408,6 +436,7 @@ describe("create-resource-helpers", () => {
       const content = generateMsgResourceContent({
         title: "Messages",
         projectName: "Main",
+        extension: ".js",
         sourceLocale: "en",
         dir: "ltr",
         format,

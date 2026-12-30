@@ -2,7 +2,7 @@
 
 The `create resource` command creates a `MsgResource` file in the `resources` subdirectory of the `i18n` created by the `init` command. Running the `init` command is a prerequisite to running the `create resource` command. An `MsgResource` file is a JavaScript file that exports a `MsgResource` instance (and a `getMessages` loader). These files have `.msg.` right before the `.js` extension, and are named after the resource `title`. For example, `messages.msg.js`. The command always writes a `.js` file, even when the surrounding project uses TypeScript.
 
-The generated file uses the `projectName` and `title` arguments, imports the project via the `#i18n/projects/<projectName>.js` alias (configured by `msg init`), and scaffolds sample messages plus an async `getMessages()` helper that calls `resource.getTranslation(getLang())` so callers can load a pre-translated resource for the runtime locale. An ESM example, for an `MF2` project:
+The generated file uses the `projectName` and `title` arguments, imports the project file via the `#i18n/projects/` alias (configured by `msg init`), and scaffolds sample messages plus an async `getMessages()` helper that calls `resource.getTranslation(getLang())` so callers can load a pre-translated resource for the runtime locale. An ESM example, for an `MF2` project in a `.js` file:
 
 ```javascript
 /** ESM module **/
@@ -62,6 +62,8 @@ export async function getMessages() {
 
 CommonJS projects get the same structure with `require` / `module.exports = { resource, getMessages }`.
 
+The project file can be `.ts` or `.js`. The command looks for `<projectName>.ts`, then `<projectName>.js`, and the generated file imports the one that was found, with its extension. A `.ts` project needs a Node.js version that runs TypeScript files without a flag (22.18 or later). In CommonJS projects, `require()` of a `.ts` file that uses `export default` returns an object with the project under `default`, so the generated file uses `projectModule.default ?? projectModule`. To type-check a generated file that imports a `.ts` project with `checkJs`, TypeScript needs `allowImportingTsExtensions`.
+
 The sample messages are passed to `MsgResource.create()` inside a JSDoc const assertion (`/** @type {const} */ (…)`) rather than added with `.add()`. Generated files are always `.js`, where `as const` is a syntax error; the JSDoc form is understood by TypeScript and editors. With `@worldware/msg` 0.13+ this makes `resource` a `MsgResource<'sampleKey' | 'sampleKey2'>`, so unknown keys are compile errors under `checkJs` or in TypeScript consumers. `.add()` still works, but keys added that way are untyped. The CJS template uses the same form for consistency, though CommonJS consumers get no type benefit.
 
 The parameter in `sampleKey2`, and in its `PARAMETERS` note, is written in the syntax of the project's `format`: `{name}` for `MF1` and `NONE`, and `{$name}` for `MF2`. A project with no `format`, or an unrecognized one, gets `{$name}`, because `@worldware/msg` treats both as `MF2`.
@@ -74,7 +76,7 @@ The general order of operations for the command happy path should be as follows:
 
 1. Parse the command and arguments
 2. Locate the i18n directory and identify the module type from `package.json`
-3. Import the project file associated with the `projectName` argument from the `i18n/projects` directory. 
+3. Import the project file associated with the `projectName` argument from the `i18n/projects` directory (`.ts` first, then `.js`).
 4. Retrieve the sourceLocale from the project `locales` settings, and the project's message format.
 5. Create a template string based on the code above that inserts the necessary variable values.
 6. Write the string to file in the `i18n/resources` directory, using the pattern: `<title>.msg.js`
@@ -121,7 +123,8 @@ The general order of operations for the command happy path should be as follows:
 - It `must` be able to work on different platforms.
 - It `must` name the generated file using the `title` argument with a `.msg.js` suffix.
 - It `must` always write a `.js` file (not `.ts`), even when `tsconfig.json` is present.
-- It `must` import the project via `#i18n/projects/<projectName>.js`.
+- It `must` support `.ts` and `.js` project files, and prefer `.ts` if both exist.
+- It `must` import the project file it read, via `#i18n/projects/<projectName>` with that file's extension.
 - It `must` export a named `resource` and an async `getMessages()` loader.
 - It `must` declare sample messages in `MsgResource.create({ messages })` wrapped in `/** @type {const} */ (…)` so message keys are inferred (ESM and CJS).
 - It `must` write the sample parameter in the syntax of the project's `format`.
@@ -208,7 +211,7 @@ The general order of operations for the command happy path should be as follows:
 | Operation   | Notes   |
 | ----------- | ------- |
 | `readPackageJson` | Used to get i18n directory and module type |
-| `importMsgProject` | Used to retrieve sourceLocale and format, and calculate dir |
+| `importMsgProject` | Used to retrieve the file extension, sourceLocale and format, and calculate dir |
 | `writeMsgResourceFile` | Used to write generated content to file |
 
 
@@ -266,6 +269,11 @@ The general order of operations for the command happy path should be as follows:
   - Given: A project with `init` run, `package.json` without `"type": "module"` (or `"type": "commonjs"`), and a project file in `i18n/projects`
   - When: User runs `create resource myProject messages`
   - Then: A file `i18n/resources/messages.msg.js` is created with CommonJS `module.exports = { resource, getMessages }` and valid MsgResource content.
+
+- _[Create resource imports the project file it read]_
+  - Given: An ESM or CommonJS project with `init` run, and a project file `i18n/projects/myProject.ts`, `myProject.js` or both
+  - When: User runs `create resource myProject messages`
+  - Then: The generated file imports `myProject.ts` if it exists, otherwise `myProject.js`, and its `lang`, `dir` and sample parameter match that project.
 
 - _[Create resource always writes .js even when tsconfig present]_
   - Given: A project with `init` run, `tsconfig.json` at project root, and a project file in `i18n/projects`

@@ -51,8 +51,16 @@ export interface MsgProjectForResource {
   locales?: { sourceLocale?: string };
 }
 
+/** Extensions a project file can have, in the order they are tried. */
+const PROJECT_FILE_EXTENSIONS = [".ts", ".js"] as const;
+
+/** Extension of a project file. */
+export type ProjectFileExtension = (typeof PROJECT_FILE_EXTENSIONS)[number];
+
 /** What create-resource needs to know about the project. */
 export interface ProjectInfoForResource {
+  /** Extension of the file the project was loaded from. */
+  extension: ProjectFileExtension;
   sourceLocale: string;
   dir: "ltr" | "rtl";
   format: MsgFormat;
@@ -86,18 +94,18 @@ function dirFromSourceLocale(sourceLocale: string): "ltr" | "rtl" {
 }
 
 /**
- * Imports the MsgProject module and returns sourceLocale, dir (ltr/rtl) and format.
+ * Imports the MsgProject module and returns its extension, sourceLocale,
+ * dir (ltr/rtl) and format. If both `.ts` and `.js` files exist, `.ts` is used.
  * @param projectsDir - Absolute path to i18n/projects
  * @param projectName - Name of the project file (without extension)
- * @returns Object with sourceLocale, dir and format, or undefined if project not found
+ * @returns Object with extension, sourceLocale, dir and format, or undefined if project not found
  */
 export async function importMsgProjectForResource(
   projectsDir: string,
   projectName: string
 ): Promise<ProjectInfoForResource | undefined> {
   const basePath = join(projectsDir, projectName);
-  const exts = [".ts", ".js"];
-  for (const ext of exts) {
+  for (const ext of PROJECT_FILE_EXTENSIONS) {
     const p = `${basePath}${ext}`;
     if (existsSync(p)) {
       try {
@@ -111,6 +119,7 @@ export async function importMsgProjectForResource(
           );
         }
         return {
+          extension: ext,
           sourceLocale,
           dir: dirFromSourceLocale(sourceLocale),
           format: resolveMessageFormat(
@@ -144,20 +153,22 @@ function escapeSingleQuoted(value: string): string {
  * (the `.js` form of `as const`), so TypeScript infers the message key union for
  * `.msg.js` files. Exports `resource` plus an async `getMessages` loader that
  * calls `resource.getTranslation(getLang())`.
- * Project import uses the `#i18n/projects/<name>.js` alias from `msg init`.
+ * Project import uses the `#i18n/projects/<name>` alias from `msg init`, with
+ * the extension of the project file.
  * The sample parameter uses the syntax of the project format.
- * @param params - Title, projectName, sourceLocale, dir, format, and isEsm
+ * @param params - Title, projectName, extension, sourceLocale, dir, format, and isEsm
  * @returns The generated file content
  */
 export function generateMsgResourceContent(params: {
   title: string;
   projectName: string;
+  extension: ProjectFileExtension;
   sourceLocale: string;
   dir: "ltr" | "rtl";
   format: MsgFormat;
   isEsm: boolean;
 }): string {
-  const { title, projectName, sourceLocale, dir, format, isEsm } = params;
+  const { title, projectName, extension, sourceLocale, dir, format, isEsm } = params;
   const titleStr = `'${escapeSingleQuoted(title)}'`;
   const langStr = `'${escapeSingleQuoted(sourceLocale)}'`;
   const dirStr = `'${dir}'`;
@@ -165,7 +176,7 @@ export function generateMsgResourceContent(params: {
   // In MF2 a variable needs `$`; `{name}` would be literal text. Project files
   // aren't validated, and @worldware/msg treats unrecognized formats as MF2.
   const nameParam = format === "MF1" || format === "NONE" ? "{name}" : "{$name}";
-  const projectImport = `#i18n/projects/${escapeSingleQuoted(projectName)}.js`;
+  const projectImport = `#i18n/projects/${escapeSingleQuoted(projectName)}${extension}`;
 
   const createWithMessages = `MsgResource.create({
     title: ${titleStr},
@@ -226,10 +237,18 @@ export async function getMessages() {
 `;
   }
 
+  // require() of a .ts file that uses `export default` returns the module, with
+  // the project under `default`; one that uses `module.exports` returns the project.
+  const projectRequire =
+    extension === ".ts"
+      ? `const projectModule = require('${projectImport}');
+const project = projectModule.default ?? projectModule;`
+      : `const project = require('${projectImport}');`;
+
   return `/** CJS implementation **/
 
 const { MsgResource, getLang } = require('@worldware/msg');
-const project = require('${projectImport}');
+${projectRequire}
 
 const resource = ${createWithMessages}
 
