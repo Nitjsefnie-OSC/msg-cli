@@ -164,7 +164,8 @@ msg create resource myProject messages --edit
 
 - Writes the file to `i18n/resources/<title>.msg.js` (always `.js`, including TypeScript projects).
 - Uses ES module or CommonJS syntax based on `package.json` `"type"` or presence of `tsconfig.json`.
-- Imports the project via the `#i18n/projects/<projectName>.js` alias (added by `msg init`).
+- Reads the project from `i18n/projects/<projectName>.ts` or `<projectName>.js`, and imports that same file via the `#i18n/projects/` alias (added by `msg init`). If both exist, the `.ts` file is used.
+- A `.ts` project needs a Node.js version that runs TypeScript files without a flag (22.18 or later). To type-check the generated `.js` file with `checkJs`, set `allowImportingTsExtensions` in `tsconfig.json`.
 - Sets `lang` from the project's `sourceLocale` and `dir` to `rtl` for Arabic/Hebrew, `ltr` otherwise.
 - Exports a named `resource` plus an async `getMessages()` helper that returns `resource.getTranslation(getLang())`, so the resource can be pre-translated for the runtime locale.
 - Declares sample messages in `MsgResource.create({ messages })`, wrapped in a JSDoc const assertion (`/** @type {const} */ (…)`, the `.js` form of `as const`), so TypeScript and editors infer the resource's message keys. Validates that the generated file is importable.
