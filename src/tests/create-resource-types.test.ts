@@ -35,7 +35,11 @@ interface SimpleDiagnostic {
  * would, resolving `@worldware/msg` through the symlinked node_modules and
  * the `#i18n/*` alias (set up by `msg init`) through `paths`.
  */
-function typeCheck(root: string, rootFiles: string[]): SimpleDiagnostic[] {
+function typeCheck(
+  root: string,
+  rootFiles: string[],
+  extraOptions: ts.CompilerOptions = {}
+): SimpleDiagnostic[] {
   const options: ts.CompilerOptions = {
     allowJs: true,
     checkJs: true,
@@ -46,6 +50,7 @@ function typeCheck(root: string, rootFiles: string[]): SimpleDiagnostic[] {
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     paths: { "#i18n/*": [join(root, "i18n", "*")] },
+    ...extraOptions,
   };
   const program = ts.createProgram(rootFiles, options);
   return ts.getPreEmitDiagnostics(program).map((d) => {
@@ -70,7 +75,8 @@ resource.get('nope');
 `;
 const TYPO_LINE = 4;
 
-describe("generated MsgResource typing (ESM)", () => {
+// Each test runs the TypeScript compiler, which can take most of the default 5 s in CI.
+describe("generated MsgResource typing (ESM)", { timeout: 20_000 }, () => {
   let tmp: string;
   let resourcePath: string;
   let consumerPath: string;
@@ -113,6 +119,7 @@ export default project;
     generateMsgResourceContent({
       title: "Messages",
       projectName: "Main",
+      extension: ".js",
       sourceLocale: "en",
       dir: "ltr",
       format: "MF2",
@@ -141,5 +148,32 @@ export default project;
     const diagnostics = checkResource(content.replace(CONST_ASSERTION, ""));
 
     expect(diagnostics).toEqual([]);
+  });
+
+  test("a .ts project type-checks with allowImportingTsExtensions", () => {
+    writeFileSync(
+      join(tmp, "i18n", "projects", "Typed.ts"),
+      `import { MsgProject } from '@worldware/msg';
+export default MsgProject.create({
+  project: { name: 'Typed', version: 1 },
+  locales: { sourceLocale: 'en', pseudoLocale: 'en-XA', targetLocales: {} },
+  loader: async () => ({ title: '', attributes: { lang: '', dir: '' }, notes: [], messages: [] }),
+});
+`
+    );
+    writeFileSync(
+      resourcePath,
+      generateMsgResourceContent({
+        title: "Messages",
+        projectName: "Typed",
+        extension: ".ts",
+        sourceLocale: "en",
+        dir: "ltr",
+        format: "MF2",
+        isEsm: true,
+      })
+    );
+
+    expect(typeCheck(tmp, [resourcePath], { allowImportingTsExtensions: true })).toEqual([]);
   });
 });

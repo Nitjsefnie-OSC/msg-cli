@@ -287,6 +287,7 @@ ${exportKeyword} MsgProject.create({
             generateMsgResourceContent({
               title: "Messages",
               projectName: "Main",
+              extension: ".js",
               sourceLocale: "en",
               dir: "ltr",
               format: "MF2",
